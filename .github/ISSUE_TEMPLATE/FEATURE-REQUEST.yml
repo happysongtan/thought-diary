@@ -1,0 +1,45 @@
+name: "💡 기능 요청"
+description: 새로운 기능을 추가할 때 사용합니다
+title: "[Feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: "기능 설명"
+      description: 어떤 기능인지 간단히 적어주세요
+      placeholder: "예) 생각 기록(ThoughtRecord) 작성 API"
+    validations:
+      required: true
+  - type: textarea
+    id: todo
+    attributes:
+      label: "할 일"
+      description: 구현할 작업을 체크리스트로 적어주세요
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: "예시"
+      description: 요청/응답 형태, 화면 흐름 등 구체적인 예시
+      placeholder: "예) POST /api/records { \"content\": \"...\" }"
+    validations:
+      required: false
+  - type: input
+    id: related
+    attributes:
+      label: "관련 이슈"
+      placeholder: "#12"
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: "고민 / 참고 사항"
+      description: 아직 정하지 못한 부분, 참고 링크 등
+    validations:
+      required: false

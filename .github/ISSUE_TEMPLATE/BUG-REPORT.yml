@@ -1,0 +1,64 @@
+name: "🐛 버그 리포트"
+description: 버그를 발견했을 때 사용합니다
+title: "[Fix] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "버그 설명"
+      description: 어떤 문제가 발생했는지 간단히 적어주세요
+      placeholder: "예) 생각 기록 저장 시 createdAt이 null로 저장됨"
+    validations:
+      required: true
+  - type: input
+    id: endpoint
+    attributes:
+      label: "관련 API / 위치"
+      description: 문제가 발생한 API나 클래스
+      placeholder: "예) POST /api/records, ThoughtRecordService"
+    validations:
+      required: false
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "재현 방법"
+      description: 버그가 발생하는 과정을 순서대로 적어주세요
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "예상 결과 / 실제 결과"
+      value: |
+        - 예상: 
+        - 실제: 
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "에러 로그"
+      description: 관련 로그나 스택 트레이스를 붙여넣어 주세요. 자동으로 코드 블록 처리됩니다.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: "스크린샷"
+      description: 필요하면 이미지를 드래그해서 첨부해주세요
+    validations:
+      required: false
+  - type: textarea
+    id: todo
+    attributes:
+      label: "해결 할 일"
+      value: |
+        - [ ] 
+    validations:
+      required: false
