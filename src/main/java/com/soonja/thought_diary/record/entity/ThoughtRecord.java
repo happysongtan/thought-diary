@@ -2,6 +2,7 @@ package com.soonja.thought_diary.record.entity;
 
 
 import com.soonja.thought_diary.global.entity.BaseTimeEntity;
+import com.soonja.thought_diary.option.Activity;
 import com.soonja.thought_diary.option.CognitiveDistortion;
 import com.soonja.thought_diary.option.Emotion;
 import com.soonja.thought_diary.user.entity.User;
@@ -9,7 +10,6 @@ import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.grammars.hql.HqlParser;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -53,7 +53,7 @@ public class ThoughtRecord extends BaseTimeEntity {
     @CollectionTable(name="record_activities",joinColumns = @JoinColumn(name = "record_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "activity", length = 30,nullable = false)
-    private Set<String> activities=new HashSet<>();
+    private Set<Activity> activities=new HashSet<>();
 
     @Column(columnDefinition = "TEXT")
     private String negativeThought;
@@ -75,7 +75,7 @@ public class ThoughtRecord extends BaseTimeEntity {
     @Builder
     public ThoughtRecord(User user, LocalDateTime recordedAt, int moodBefore,
                          String title, String description,
-                         Set<Emotion> emotions, Set<String> activities,
+                         Set<Emotion> emotions, Set<Activity> activities,
                          String negativeThought,Set<CognitiveDistortion> distortions,
                          String evidence,String alternativeThought,Integer moodAfter) {
         this.user = user;
