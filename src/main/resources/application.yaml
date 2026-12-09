@@ -1,3 +1,5 @@
 spring:
   application:
     name: thought-diary
+  jpa:
+    open-in-view: false
