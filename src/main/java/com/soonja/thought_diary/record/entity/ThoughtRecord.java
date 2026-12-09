@@ -92,6 +92,6 @@ public class ThoughtRecord extends BaseTimeEntity {
         this.moodAfter = moodAfter;
     }
     public boolean isAnalyzed(){
-        return negativeThought!=null;
+        return negativeThought!=null&&!negativeThought.isBlank();
     }
 }
