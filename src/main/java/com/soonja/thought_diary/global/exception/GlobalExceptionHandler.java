@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {
         List<FieldErrorDetail> fields = e.getBindingResult().getFieldErrors().stream()
-                .map(error -> new FieldErrorDetail(error.getField(), error.getDefaultMessage()))
+                .map(error->new FieldErrorDetail(error.getField(),error.getDefaultMessage()))
                 .toList();
         return toResponse(ErrorCode.INVALID_INPUT, ApiResponse.fail(ErrorCode.INVALID_INPUT, fields));
     }
