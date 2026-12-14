@@ -35,18 +35,17 @@ class GlobalExceptionHandlerTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("성공하면 success=true, data에 값이 담긴다")
+    @DisplayName("성공하면 success=true, data에 값이 담김")
     void ok() throws Exception {
         // when
-        ResultActions result = mockMvc.perform(get("/test/ok"));
-
+        ResultActions result= mockMvc.perform(get("/test/ok"));
         // then
         result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").value("hello"))
                 .andExpect(jsonPath("$.error").value(nullValue()));
-    }
 
+    }
     @Test
     @DisplayName("BusinessException은 ErrorCode의 상태코드와 메시지로 응답한다")
     void businessException() throws Exception {

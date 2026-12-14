@@ -9,12 +9,7 @@ public record ApiResponse<T>(boolean success, T data, ErrorDetail error) {
 
     // 성공 (데이터 있음)
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(true, data, null);
-    }
-
-    // 성공 (데이터 없음: 삭제 등)
-    public static ApiResponse<Void> ok() {
-        return new ApiResponse<>(true, null, null);
+        return new ApiResponse<>(true,data,null);
     }
 
     // 실패
@@ -26,10 +21,12 @@ public record ApiResponse<T>(boolean success, T data, ErrorDetail error) {
         return new ApiResponse<>(false, null, new ErrorDetail(errorCode.name(), message, List.of()));
     }
 
+
     // 실패 (입력값 검증: 필드별 에러 포함)
-    public static ApiResponse<Void> fail(ErrorCode errorCode, List<FieldErrorDetail> fields) {
-        return new ApiResponse<>(false, null, new ErrorDetail(errorCode.name(), errorCode.getMessage(), fields));
+    public static ApiResponse<Void> fail(ErrorCode errorCode, List<FieldErrorDetail>fields){
+        return new ApiResponse<>(false,null,new ErrorDetail(errorCode.name(), errorCode.getMessage(), fields));
     }
+
 
     public record ErrorDetail(
             String code,
