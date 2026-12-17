@@ -38,5 +38,10 @@ public class RecordService {
         return RecordResponse.from(saved);
     }
 
+    public RecordResponse get(Long userId,Long recordId){
+        ThoughtRecord record = recordRepository.findByIdAndUserId(recordId,userId)
+                .orElseThrow(()->new BusinessException(ErrorCode.RECORD_NOT_FOUND));
+        return RecordResponse.from(record);
+    }
 
 }

@@ -7,10 +7,7 @@ import com.soonja.thought_diary.record.service.RecordService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 
@@ -29,6 +26,12 @@ public class RecordController {
         URI location = URI.create("/api/records/" + response.id());
         return ResponseEntity.created(location).body(ApiResponse.ok(response));
 
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<RecordResponse>> get(@PathVariable Long id) {
+        RecordResponse response = recordService.get(TEMP_USER_ID, id);
+        return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
 }

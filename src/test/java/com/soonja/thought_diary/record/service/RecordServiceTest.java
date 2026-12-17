@@ -155,5 +155,38 @@ class RecordServiceTest {
         assertThat(found.getNegativeThought()).isEqualTo("다들 나를 무능하다고 생각할 거야");
         assertThat(found.getCreatedAt()).isNotNull();
     }
+    @Test
+    @DisplayName("내 일기를 조회하면 저장한 내용이 그대로 나온다")
+    void get_내일기(){
+        //given
+        RecordResponse saved=recordService.create(userId,withAnalysis());
+        //when
+        RecordResponse found=recordService.get(userId,saved.id());
+        //then
+        assertThat(found).isEqualTo(saved);
+        assertThat(found.title()).isEqualTo("팀 회의");
+        assertThat(found.analyzed()).isTrue();
+    }
+    @Test
+    @DisplayName("없는 일기를 조회하면 RECORD_NOT_FOUND 예외가 난다")
+    void get_없는일기(){
+        assertThatThrownBy(() -> recordService.get(userId,999L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
+    }
+    @Test
+    @DisplayName("다른 회원의 일기를 조회하면 RECORD_NOT_FOUND 예외가 난다")
+    void get_남의일기(){
+        //given
+        User user=userRepository.save(
+                User.builder().email("other@example.com").password("pw").nickname("다른사람").build());
 
+        RecordResponse other=recordService.create(user.getId(),checkInOnly());
+        //when & then
+        assertThatThrownBy(() -> recordService.get(userId,other.id()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
+    }
 }
