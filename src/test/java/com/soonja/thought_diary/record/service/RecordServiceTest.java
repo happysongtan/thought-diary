@@ -7,8 +7,10 @@ import com.soonja.thought_diary.global.exception.ErrorCode;
 import com.soonja.thought_diary.option.Activity;
 import com.soonja.thought_diary.option.CognitiveDistortion;
 import com.soonja.thought_diary.option.Emotion;
+import com.soonja.thought_diary.record.dto.PageResponse;
 import com.soonja.thought_diary.record.dto.RecordCreateRequest;
 import com.soonja.thought_diary.record.dto.RecordResponse;
+import com.soonja.thought_diary.record.dto.RecordSummaryResponse;
 import com.soonja.thought_diary.record.entity.ThoughtRecord;
 import com.soonja.thought_diary.record.repository.ThoughtRecordRepository;
 import com.soonja.thought_diary.user.entity.User;
@@ -77,7 +79,16 @@ class RecordServiceTest {
                 "한 번 실수한다고 평가가 바뀌진 않는다",
                 4
         );
-    }// CongnitiveDistortion.MIND_READING, CognitiveDistortion.CATASTROPHIZING
+    }
+    //기록 날짜와 제목만 바꾼 체크인 요청(목록 정렬 확인용)
+    public RecordCreateRequest recordedAt(LocalDateTime recordedAt, String title) {
+        return new RecordCreateRequest(
+                recordedAt,3,Set.of(Emotion.CALM),null,
+                title,null,
+                null,null,null,null,null
+        );
+
+    }
 
     @Test
     @DisplayName("체크인만 보내면 저장되고 analyzed는 false다")
@@ -189,4 +200,80 @@ class RecordServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
     }
+
+    @Test
+    @DisplayName("목록은 기록 날짜 최신순으로 나온다")
+    void getList_최신순(){
+        //given: 일부러 날짜 순서를 섞어서 저장
+        LocalDateTime now= LocalDateTime.now();
+        recordService.create(userId,recordedAt(now.minusDays(3),"3일전"));
+        recordService.create(userId,recordedAt(now.minusDays(1),"1일전"));
+        recordService.create(userId,recordedAt(now.minusDays(2),"2일전"));
+
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,0,20);
+
+        //then
+        assertThat(result.content())
+                .extracting(RecordSummaryResponse::title)
+                .containsExactly("1일전","2일전","3일전");
+
+
+    }
+
+    @Test
+    @DisplayName("다른 회원의 일기는 내 목록에 나오지 않는다")
+    void getList_남의일기제외(){
+        //given
+        User other=userRepository.save(
+                User.builder().email("other@example.com").password("pw").nickname("다른사람").build()
+        );
+        recordService.create(other.getId(),recordedAt(LocalDateTime.now(),"남의 일기"));
+        recordService.create(userId,recordedAt(LocalDateTime.now(),"내일기"));
+
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,0,20);
+
+        //then
+        assertThat(result.totalElements()).isEqualTo(1);
+        assertThat(result.content()).extracting(RecordSummaryResponse::title).containsExactly("내일기");
+
+
+    }
+    @Test
+    @DisplayName("size만큼만 오고, 남은 일기가 있으면 hasNext는 true다")
+    void getList_페이지나누기(){
+        //given
+        LocalDateTime now=LocalDateTime.now();
+        for(int i=1;i<=3;i++){
+            recordService.create(userId,recordedAt(now.minusDays(i),i+"일전"));
+        }
+
+        //when
+        PageResponse<RecordSummaryResponse> first=recordService.getList(userId,0,2);
+        PageResponse<RecordSummaryResponse> second=recordService.getList(userId,1,2);
+        //then
+        assertThat(first.content()).hasSize(2);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(first.totalElements()).isEqualTo(3);
+
+        assertThat(second.content()).hasSize(1);
+        assertThat(second.hasNext()).isFalse();
+
+    }
+
+    @Test
+    @DisplayName("size가 50을 넘거나 page가 음수면 INVALID_INPUT 예외가 난다")
+    void getList_잘못된페이지(){
+        assertThatThrownBy(() -> recordService.getList(userId,-1,50))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+
+        assertThatThrownBy(()->recordService.getList(userId,-1,20))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
 }

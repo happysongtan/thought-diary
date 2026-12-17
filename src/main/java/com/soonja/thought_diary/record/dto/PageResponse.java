@@ -17,7 +17,7 @@ public record PageResponse<T>(
                 page.getContent(),
                 page.getNumber(),
                 page.getSize(),
-                page.getTotalPages(),
+                page.getTotalElements(),
                 page.hasNext()
         );
 
