@@ -1,5 +1,6 @@
 package com.soonja.thought_diary.record.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.soonja.thought_diary.option.Activity;
 import com.soonja.thought_diary.option.CognitiveDistortion;
 import com.soonja.thought_diary.option.Emotion;
@@ -58,6 +59,7 @@ public record RecordCreateRequest(
         }
 
         //분석을 했다면 꼭 있어야 하는 값이 다 있는지
+        @JsonIgnore
         public boolean isAnalysisComplete(){
                 return negativeThought !=null&&moodAfter!=null;
         }

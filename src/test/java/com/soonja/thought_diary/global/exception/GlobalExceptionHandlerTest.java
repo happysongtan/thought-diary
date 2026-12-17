@@ -159,8 +159,8 @@ class GlobalExceptionHandlerTest {
         }
 
         @PostMapping("/test/valid")
-        ApiResponse<Void> valid(@Valid @RequestBody TestRequest request) {
-            return ApiResponse.ok();
+        ApiResponse<String> valid(@Valid @RequestBody TestRequest request) {
+            return ApiResponse.ok("valid");
         }
 
         @GetMapping("/test/type/{id}")
