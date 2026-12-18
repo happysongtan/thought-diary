@@ -3,10 +3,7 @@ package com.soonja.thought_diary.record.service;
 
 import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
-import com.soonja.thought_diary.record.dto.PageResponse;
-import com.soonja.thought_diary.record.dto.RecordCreateRequest;
-import com.soonja.thought_diary.record.dto.RecordResponse;
-import com.soonja.thought_diary.record.dto.RecordSummaryResponse;
+import com.soonja.thought_diary.record.dto.*;
 import com.soonja.thought_diary.record.entity.ThoughtRecord;
 import com.soonja.thought_diary.record.repository.ThoughtRecordRepository;
 import com.soonja.thought_diary.user.entity.User;
@@ -42,10 +39,8 @@ public class RecordService {
         return RecordResponse.from(saved);
     }
 
-    public RecordResponse get(Long userId,Long recordId){
-        ThoughtRecord record = recordRepository.findByIdAndUserId(recordId,userId)
-                .orElseThrow(()->new BusinessException(ErrorCode.RECORD_NOT_FOUND));
-        return RecordResponse.from(record);
+    public RecordResponse get(Long userId, Long recordId){
+        return RecordResponse.from(findMyRecord(userId, recordId));
     }
 
     private static final int MAX_PAGE_SIZE=50;
@@ -58,6 +53,35 @@ public class RecordService {
                 .findByUserIdOrderByRecordedAtDesc(userId, PageRequest.of(page,size))
                 .map(RecordSummaryResponse::from);
         return PageResponse.from(result);
+    }
+
+    @Transactional
+    public RecordResponse update(Long userId, Long recordId, RecordUpdateRequest request){
+        ThoughtRecord record=findMyRecord(userId,recordId);
+        record.update(request.recordedAt(),request.moodBefore(),
+                request.title(),request.description(),
+                request.emotions(),request.activities()
+                );
+        return RecordResponse.from(record);
+    }
+
+    @Transactional
+    public RecordResponse analyze(Long userId, Long recordId, RecordAnalysisRequest request){
+        ThoughtRecord record=findMyRecord(userId,recordId);
+        record.analyze(request.negativeThought(),request.distortions(),
+                request.evidence(),request.alternativeThought(),request.moodAfter());
+        return RecordResponse.from(record);
+    }
+
+
+    @Transactional
+    public void delete(Long userId, Long recordId){
+        recordRepository.delete(findMyRecord(userId,recordId));
+    }
+
+    private ThoughtRecord findMyRecord(Long userId, Long recordId){
+        return recordRepository.findByIdAndUserId(recordId,userId)
+                .orElseThrow(()->new BusinessException(ErrorCode.RECORD_NOT_FOUND));
     }
 
 }
