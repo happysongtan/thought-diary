@@ -71,6 +71,33 @@ public class ThoughtRecord extends BaseTimeEntity {
     private Set<CognitiveDistortion> distortions = new HashSet<>();
 
     private Integer moodAfter;
+    //기록 부분 수정 : Null이면 기본 값 유지
+    public void update(LocalDateTime recordedAt, Integer moodBefore
+                       ,String title,String description,
+                       Set<Emotion> emotions,Set<Activity>activities
+    ){
+        if(recordedAt!=null) this.recordedAt=recordedAt;
+        if(moodBefore!=null) this.moodBefore=moodBefore;
+        if(title!=null) this.title=title;
+        if(description!=null) this.description=description;
+        if(emotions!=null) replace(this.emotions,emotions);
+        if(activities!=null) replace(this.activities,activities);
+    }
+    //분석 저장/수정: 통쨰로 교체
+    public void analyze(String negativeThought,Set<CognitiveDistortion> distortions
+                        ,String evidence,String alternativeThought,Integer moodAfter
+    ){
+        this.negativeThought=negativeThought;
+        replace(this.distortions,distortions != null? distortions : Set.of());
+        this.evidence=evidence;
+        this.alternativeThought=alternativeThought;
+        this.moodAfter=moodAfter;
+    }
+    private static <T> void replace(Set<T> target, Set<T> source){
+        target.clear();
+        target.addAll(source);
+    }
+
 
     @Builder
     public ThoughtRecord(User user, LocalDateTime recordedAt, int moodBefore,
