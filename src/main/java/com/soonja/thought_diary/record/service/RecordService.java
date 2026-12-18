@@ -50,7 +50,7 @@ public class RecordService {
 
     private static final int MAX_PAGE_SIZE=50;
     public PageResponse<RecordSummaryResponse> getList(Long userId, int page, int size){
-        if(page<0||size<0||size>MAX_PAGE_SIZE){
+        if(page<0||size<1||size>MAX_PAGE_SIZE){
             throw new BusinessException(ErrorCode.INVALID_INPUT,
             "page는 0 이상, size는 1~%d 사이여야 합니다".formatted(MAX_PAGE_SIZE));
         }

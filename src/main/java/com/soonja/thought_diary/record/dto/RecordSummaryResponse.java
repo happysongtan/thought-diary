@@ -9,9 +9,9 @@ import java.util.Set;
 public record RecordSummaryResponse(
         Long id,
         LocalDateTime recordedAt,
-        int moodBofore,
+        int moodBefore,
         String title,
-        Set<Emotion> emotion,
+        Set<Emotion> emotions,
         boolean analyzed
 
 ) {
