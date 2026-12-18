@@ -3,13 +3,17 @@ package com.soonja.thought_diary.record.service;
 
 import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
+import com.soonja.thought_diary.record.dto.PageResponse;
 import com.soonja.thought_diary.record.dto.RecordCreateRequest;
 import com.soonja.thought_diary.record.dto.RecordResponse;
+import com.soonja.thought_diary.record.dto.RecordSummaryResponse;
 import com.soonja.thought_diary.record.entity.ThoughtRecord;
 import com.soonja.thought_diary.record.repository.ThoughtRecordRepository;
 import com.soonja.thought_diary.user.entity.User;
 import com.soonja.thought_diary.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,5 +42,22 @@ public class RecordService {
         return RecordResponse.from(saved);
     }
 
+    public RecordResponse get(Long userId,Long recordId){
+        ThoughtRecord record = recordRepository.findByIdAndUserId(recordId,userId)
+                .orElseThrow(()->new BusinessException(ErrorCode.RECORD_NOT_FOUND));
+        return RecordResponse.from(record);
+    }
+
+    private static final int MAX_PAGE_SIZE=50;
+    public PageResponse<RecordSummaryResponse> getList(Long userId, int page, int size){
+        if(page<0||size<1||size>MAX_PAGE_SIZE){
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+            "page는 0 이상, size는 1~%d 사이여야 합니다".formatted(MAX_PAGE_SIZE));
+        }
+        Page<RecordSummaryResponse> result=recordRepository
+                .findByUserIdOrderByRecordedAtDesc(userId, PageRequest.of(page,size))
+                .map(RecordSummaryResponse::from);
+        return PageResponse.from(result);
+    }
 
 }
