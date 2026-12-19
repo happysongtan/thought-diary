@@ -7,10 +7,7 @@ import com.soonja.thought_diary.global.exception.ErrorCode;
 import com.soonja.thought_diary.option.Activity;
 import com.soonja.thought_diary.option.CognitiveDistortion;
 import com.soonja.thought_diary.option.Emotion;
-import com.soonja.thought_diary.record.dto.PageResponse;
-import com.soonja.thought_diary.record.dto.RecordCreateRequest;
-import com.soonja.thought_diary.record.dto.RecordResponse;
-import com.soonja.thought_diary.record.dto.RecordSummaryResponse;
+import com.soonja.thought_diary.record.dto.*;
 import com.soonja.thought_diary.record.entity.ThoughtRecord;
 import com.soonja.thought_diary.record.repository.ThoughtRecordRepository;
 import com.soonja.thought_diary.user.entity.User;
@@ -30,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -274,6 +272,165 @@ class RecordServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+    @Test
+    @DisplayName("보낸 필드만 바뀌고, 보내지 않은 필드는 그대로다")
+    void update_부분수정(){
+        //given
+        RecordResponse saved=recordService.create(userId,withAnalysis());
+        RecordUpdateRequest request=new RecordUpdateRequest(
+                null,5,null,null,"수정된 제목",null
+        );
+
+        //when
+        recordService.update(userId,saved.id(),request);
+        em.flush();
+        em.clear();
+
+        //then
+        ThoughtRecord found = recordRepository.findById(saved.id()).orElseThrow();
+        assertThat(found.getTitle()).isEqualTo("수정된 제목");
+        assertThat(found.getMoodBefore()).isEqualTo(5);
+        assertThat(found.getDescription()).isEqualTo("회의에서 말실수를 한 것 같다");
+        assertThat(found.getEmotions()).containsExactlyInAnyOrder(Emotion.ANXIOUS,Emotion.GUILTY);
+        //기록 수정이 분석 결과(작성 후 기분)를 건드리지 않는다.
+        assertThat(found.getMoodAfter()).isEqualTo(4);
+        assertThat(found.isAnalyzed()).isTrue();
+
+    }
+    @Test
+    @DisplayName("감정을 보내면 기존 감정이 새 감정으로 교체된다")
+    void update_감정교체(){
+        //given
+        RecordResponse saved=recordService.create(userId,withAnalysis());
+        RecordUpdateRequest request=new RecordUpdateRequest(
+                null,null,Set.of(Emotion.CALM),null,null,null
+        );
+        //when
+        recordService.update(userId,saved.id(),request);
+        em.flush();
+        em.clear();
+        //then
+        ThoughtRecord found = recordRepository.findById(saved.id()).orElseThrow();
+        assertThat(found.getEmotions()).containsExactly(Emotion.CALM);
+
+    }
+    @Test
+    @DisplayName("다른 회원의 일기를 수정하면 RECORD_NOT_FOUND 예외가 난다")
+    void update_남의일기(){
+        //given
+        RecordResponse other=recordService.create(otherUserId(),checkInOnly());
+        RecordUpdateRequest request=new RecordUpdateRequest(
+                null,null,null,null,"몰래 수정",null
+        );
+        //when&then
+        assertThatThrownBy(()-> recordService.update(userId,other.id(),request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
+    }
+    @Test
+    @DisplayName("체크인만 한 일기에 분석을 추가하면 analyzed가 true가 된다")
+    void analyze_분석추가(){
+        //given
+        RecordResponse saved=recordService.create(userId,checkInOnly());
+        RecordAnalysisRequest request=new RecordAnalysisRequest(
+                "다들 나를 무능하다고 생각할 거야",
+                Set.of(CognitiveDistortion.MIND_READING),
+                "실제로 그렇게 말한 사람은 없었다",
+                "한 번 실수한다고 평가가 바뀌진 않는다",
+                4
+        );
+        //when
+        recordService.analyze(userId,saved.id(),request);
+        em.flush();
+        em.clear();
+        //then
+        ThoughtRecord found=recordRepository.findById(saved.id()).orElseThrow();
+        assertThat(found.isAnalyzed()).isTrue();
+        assertThat(found.getDistortions()).containsExactly(CognitiveDistortion.MIND_READING);
+        assertThat(found.getMoodAfter()).isEqualTo(4);
+        //분석이 기록 내영(직성 전 기분, 제목)를 건드리지 않는다
+        assertThat(found.getMoodBefore()).isEqualTo(2);
+        assertThat(found.getTitle()).isEqualTo("팀 회의");
+    }
+
+    @Test
+    @DisplayName("다시 분석하면 이전 분석이 통쨰로 교체된다")
+    void analyze_통째로교체(){
+        //given
+        RecordResponse saved=recordService.create(userId,withAnalysis());
+        RecordAnalysisRequest request=new RecordAnalysisRequest(
+                "새로운 생각", null, null, null, 3
+        );
+        //when
+        recordService.analyze(userId,saved.id(),request);
+        em.flush();
+        em.clear();
+        //then
+        ThoughtRecord found = recordRepository.findById(saved.id()).orElseThrow();
+        assertThat(found.getNegativeThought()).isEqualTo("새로운 생각");
+        assertThat(found.getDistortions()).isEmpty();
+        assertThat(found.getEvidence()).isNull();
+        assertThat(found.getAlternativeThought()).isNull();
+        assertThat(found.getMoodAfter()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("다른 화원의 일기를 분석하면 RECORD_NOT_FOUND 예외가 난다")
+    void analyze_남의일기(){
+        //given
+        RecordResponse other=recordService.create(otherUserId(),checkInOnly());
+        RecordAnalysisRequest request=new RecordAnalysisRequest("생각", null, null, null, 3);
+        //when&then
+        assertThatThrownBy(()->recordService.analyze(userId,other.id(),request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
+    }
+    @Test
+    @DisplayName("삭제하면 일기와 감정/활동/인지 왜곡 데이터가 모두 지워진다")
+    void delete_내일기(){
+        //given
+        RecordResponse saved=recordService.create(userId,withAnalysis());
+        em.flush();
+        //when
+        recordService.delete(userId,saved.id());
+        em.flush();
+        em.clear();
+
+        //then
+        assertThat(recordRepository.findById(saved.id())).isEmpty();
+        assertThat(countRows("record_emotion",saved.id())).isZero();
+        assertThat(countRows("record_activity",saved.id())).isZero();
+        assertThat(countRows("record_distortion",saved.id())).isZero();
+    }
+    @Test
+    @DisplayName("다른 회원의 일기를 삭제하면 RECORD_NOT_FOUND에러가 나고 일기는 남아있다.")
+    void delete_남의일기(){
+        //given
+        RecordResponse other=recordService.create(otherUserId(),checkInOnly());
+        //when&then
+        assertThatThrownBy(()->recordService.delete(userId,other.id()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RECORD_NOT_FOUND);
+        assertThat(recordRepository.findById(other.id())).isPresent();
+    }
+
+    //다른 회원을 하나 만들어 id를 돌려준다
+    private Long otherUserId(){
+        return userRepository.save(
+                User.builder().email("other@example.com").password("pw").nickname("다른사람").build()
+        ).getId();
+    }
+
+    //@ElementCollection 테이블에 해당 일기의 행이 몇 개 남았는지 직접 센다
+    private long countRows(String table, Long userId) {
+        Number count=(Number) em.createNativeQuery("SELECT COUNT(*) FROM " + table + " WHERE user_id")
+                .setParameter("Id", userId)
+                .getSingleResult();
+        return count.longValue();
     }
 
 }

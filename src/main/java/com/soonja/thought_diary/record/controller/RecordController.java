@@ -1,10 +1,7 @@
 package com.soonja.thought_diary.record.controller;
 
 import com.soonja.thought_diary.global.response.ApiResponse;
-import com.soonja.thought_diary.record.dto.PageResponse;
-import com.soonja.thought_diary.record.dto.RecordCreateRequest;
-import com.soonja.thought_diary.record.dto.RecordResponse;
-import com.soonja.thought_diary.record.dto.RecordSummaryResponse;
+import com.soonja.thought_diary.record.dto.*;
 import com.soonja.thought_diary.record.service.RecordService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +33,7 @@ public class RecordController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
+
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RecordSummaryResponse>>> getList(
             @RequestParam(defaultValue = "0") int page,
@@ -43,6 +41,22 @@ public class RecordController {
         PageResponse<RecordSummaryResponse> response = recordService.getList(TEMP_USER_ID, page, size);
         return ResponseEntity.ok(ApiResponse.ok(response));
 
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<ApiResponse<RecordResponse>> update(@PathVariable Long id, @Valid @RequestBody RecordUpdateRequest request){
+        return ResponseEntity.ok(ApiResponse.ok(recordService.update(TEMP_USER_ID,id,request)));
+    }
+
+    @PutMapping("/{id}/analysis")
+    public ResponseEntity<ApiResponse<RecordResponse>>analyze(@PathVariable Long id, @Valid @RequestBody RecordAnalysisRequest request){
+        return ResponseEntity.ok(ApiResponse.ok(recordService.analyze(TEMP_USER_ID,id,request)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id){
+        recordService.delete(TEMP_USER_ID,id);
+        return ResponseEntity.ok(ApiResponse.ok());
     }
 
 }

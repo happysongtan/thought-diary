@@ -11,7 +11,10 @@ public record ApiResponse<T>(boolean success, T data, ErrorDetail error) {
     public static <T> ApiResponse<T> ok(T data) {
         return new ApiResponse<>(true,data,null);
     }
-
+    // 성공 (데이터 없음: 삭제 등)
+    public static ApiResponse<Void> ok() {
+        return new ApiResponse<>(true, null, null);
+    }
     // 실패
     public static ApiResponse<Void> fail(ErrorCode errorCode) {
         return fail(errorCode, errorCode.getMessage());
