@@ -18,6 +18,11 @@ repositories {
 }
 
 dependencies {
+
+	//보안
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 보안 + JWT (Spring Security 내장 JWT 지원, spring-boot-starter-security 포함)
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 	// 웹 (Swagger를 쓰려면 필요)
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
@@ -37,6 +42,7 @@ dependencies {
 
 	// 테스트
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
