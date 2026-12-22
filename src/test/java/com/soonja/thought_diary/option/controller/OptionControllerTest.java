@@ -1,5 +1,6 @@
 package com.soonja.thought_diary.option.controller;
 
+import com.soonja.thought_diary.global.config.SecurityConfig;
 import com.soonja.thought_diary.option.Activity;
 import com.soonja.thought_diary.option.CognitiveDistortion;
 import com.soonja.thought_diary.option.Emotion;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -16,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(OptionController.class)
+@Import(SecurityConfig.class)
 class OptionControllerTest {
 
     @Autowired
