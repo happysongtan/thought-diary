@@ -20,7 +20,7 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/signup")
-    public ResponseEntity<ApiResponse<SignupResponse>>sign(@Valid @RequestBody SignupRequest request){
+    public ResponseEntity<ApiResponse<SignupResponse>>signup(@Valid @RequestBody SignupRequest request){
         SignupResponse response=authService.signup(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
     }
