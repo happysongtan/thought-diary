@@ -1,6 +1,8 @@
 package com.soonja.thought_diary.auth.service;
 
 import com.soonja.thought_diary.TestcontainersConfiguration;
+import com.soonja.thought_diary.auth.dto.LoginRequest;
+import com.soonja.thought_diary.auth.dto.LoginResponse;
 import com.soonja.thought_diary.auth.dto.SignupRequest;
 import com.soonja.thought_diary.auth.dto.SignupResponse;
 import com.soonja.thought_diary.global.exception.BusinessException;
@@ -13,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +32,9 @@ class AuthServiceTest {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     @Autowired
     private UserRepository userRepository;
@@ -71,6 +79,56 @@ class AuthServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DUPLICATE_EMAIL);
+    }
+
+    @Test
+    @DisplayName("로그인하면 사용자 id가 담긴 토큰을 발급한다")
+    void login_성공(){
+        //given
+        SignupResponse user = authService.signup(new SignupRequest("test@example.com","password123","순자"));
+
+        //when
+        LoginResponse response=authService.login(new LoginRequest("test@example.com","password123"));
+
+        //then
+        assertThat(response.tokenType()).isEqualTo("Bearer");
+        assertThat(response.expiresIn()).isPositive();
+
+        Jwt jwt=jwtDecoder.decode(response.accessToken());
+        assertThat(jwt.getSubject()).isEqualTo(String.valueOf(user.id()));
+    }
+
+    @Test
+    @DisplayName("비밀번호가 틀리면 INVALID_CREDENTIALS 예외가 난다")
+    void login_비밀번호틀림(){
+        //given
+        authService.signup(new SignupRequest("test@example.com","password123","순자"));
+        //when&then
+        assertThatThrownBy(()->authService.login(new LoginRequest("test@example","wrongpass")))
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    @Test
+    @DisplayName("가입하지 않은 이메일이면 INVALID_CREDENTIALS 예외가 난다")
+    void login_없는이메일(){
+        assertThatThrownBy(()->authService.login(new LoginRequest("none@example.com","password123")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    @Test
+    @DisplayName("서명이 위조된 토큰은 검증에 실패한다")
+    void token_위조(){
+        //given
+        authService.signup(new SignupRequest("test@example.com","password123","순자"));
+        String token = authService.login(new LoginRequest("test@example.com","password123")).accessToken();
+        String tampered=token.substring(0,token.length()-2)+"xx";
+        //when&then
+        assertThatThrownBy(()->jwtDecoder.decode(tampered))
+                .isInstanceOf(JwtException.class);
     }
 
 }

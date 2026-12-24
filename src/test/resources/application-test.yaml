@@ -6,3 +6,5 @@ spring:
     properties:
       hibernate:
         format_sql: true
+jwt:
+  secret: test-only-secret-key-for-unit-tests-0123456789abcdef
