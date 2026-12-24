@@ -1,5 +1,7 @@
 package com.soonja.thought_diary.auth.controller;
 
+import com.soonja.thought_diary.auth.dto.LoginRequest;
+import com.soonja.thought_diary.auth.dto.LoginResponse;
 import com.soonja.thought_diary.auth.dto.SignupRequest;
 import com.soonja.thought_diary.auth.dto.SignupResponse;
 import com.soonja.thought_diary.auth.service.AuthService;
@@ -25,5 +27,9 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
     }
 
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<LoginResponse>>login(@Valid @RequestBody LoginRequest request){
+        return ResponseEntity.ok(ApiResponse.ok(authService.login(request)));
+    }
 
 }
