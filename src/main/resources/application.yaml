@@ -6,3 +6,6 @@ spring:
     properties:
       hibernate:
         default_batch_fetch_size: 100
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-seconds: 3600   # 1시간
