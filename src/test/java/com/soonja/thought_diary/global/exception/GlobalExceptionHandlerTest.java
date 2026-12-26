@@ -2,6 +2,7 @@ package com.soonja.thought_diary.global.exception;
 
 import com.soonja.thought_diary.global.config.SecurityConfig;
 import com.soonja.thought_diary.global.response.ApiResponse;
+import com.soonja.thought_diary.global.security.JwtConfig;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -12,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(GlobalExceptionHandlerTest.TestController.class)
-@Import({GlobalExceptionHandlerTest.TestController.class, SecurityConfig.class})
+@Import({GlobalExceptionHandlerTest.TestController.class, SecurityConfig.class, ApiAuthenticationEntryPoint.class, ApiAccessDeniedHandler.class, JwtConfig.class})
+@ActiveProfiles("test")
+@WithMockUser
 class GlobalExceptionHandlerTest {
 
     @Autowired
