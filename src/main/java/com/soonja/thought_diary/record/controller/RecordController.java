@@ -39,10 +39,10 @@ public class RecordController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RecordSummaryResponse>>> getList(
             @AuthenticationPrincipal Jwt jwt,
+            @ModelAttribute RecordSearchCondition condition,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size){
-        PageResponse<RecordSummaryResponse> response = recordService.getList(userId(jwt), page, size);
-        return ResponseEntity.ok(ApiResponse.ok(response));
+        return ResponseEntity.ok(ApiResponse.ok(recordService.getList(userId(jwt),condition,page,size)));
 
     }
 
