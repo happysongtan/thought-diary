@@ -1,9 +1,6 @@
 package com.soonja.thought_diary.auth.controller;
 
-import com.soonja.thought_diary.auth.dto.LoginRequest;
-import com.soonja.thought_diary.auth.dto.LoginResponse;
-import com.soonja.thought_diary.auth.dto.SignupRequest;
-import com.soonja.thought_diary.auth.dto.SignupResponse;
+import com.soonja.thought_diary.auth.dto.*;
 import com.soonja.thought_diary.auth.service.AuthService;
 import com.soonja.thought_diary.global.response.ApiResponse;
 import jakarta.validation.Valid;
@@ -31,5 +28,13 @@ public class AuthController {
     public ResponseEntity<ApiResponse<LoginResponse>>login(@Valid @RequestBody LoginRequest request){
         return ResponseEntity.ok(ApiResponse.ok(authService.login(request)));
     }
-
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<LoginResponse>>refresh (@Valid @RequestBody RefreshTokenRequest request){
+        return ResponseEntity.ok(ApiResponse.ok(authService.refresh(request)));
+    }
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>>logout (@Valid @RequestBody RefreshTokenRequest request){
+        authService.logout(request);
+        return ResponseEntity.ok(ApiResponse.ok());
+    }
 }
