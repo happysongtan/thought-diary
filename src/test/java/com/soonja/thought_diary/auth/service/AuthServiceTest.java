@@ -1,12 +1,12 @@
 package com.soonja.thought_diary.auth.service;
 
 import com.soonja.thought_diary.TestcontainersConfiguration;
-import com.soonja.thought_diary.auth.dto.LoginRequest;
-import com.soonja.thought_diary.auth.dto.LoginResponse;
-import com.soonja.thought_diary.auth.dto.SignupRequest;
-import com.soonja.thought_diary.auth.dto.SignupResponse;
+import com.soonja.thought_diary.auth.dto.*;
+import com.soonja.thought_diary.auth.entity.RefreshToken;
+import com.soonja.thought_diary.auth.repository.RefreshTokenRepository;
 import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
+import com.soonja.thought_diary.global.security.TokenHashUtils;
 import com.soonja.thought_diary.user.entity.User;
 import com.soonja.thought_diary.user.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -21,8 +21,9 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.time.LocalDateTime;
+
+import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -41,6 +42,9 @@ class AuthServiceTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
 
     @Test
     @DisplayName("회원가입하면 저장되고 id, 이메일, 닉네임을 돌려준다")
@@ -129,6 +133,90 @@ class AuthServiceTest {
         //when&then
         assertThatThrownBy(()->jwtDecoder.decode(tampered))
                 .isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    @DisplayName("로그인하면 리프레시 토큰을 발급하고 DB에는 해시만 저장한다")
+    void login_리프레시토큰발급(){
+        //given
+        authService.signup(new SignupRequest("test@example.com","password123","순자"));
+
+        //when
+        LoginResponse response = authService.login(new LoginRequest("test@example.com","password123"));
+
+        //then
+        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(refreshTokenRepository.findByTokenHash(TokenHashUtils.hash(response.refreshToken())));
+        assertThat(refreshTokenRepository.findAll())
+                .extracting(RefreshToken::getTokenHash)
+                .doesNotContain(response.refreshToken());
+
+    }
+    @Test
+    @DisplayName("리프레시 토큰으로 새 토큰을들 재발급받는다")
+    void refresh_성공(){
+        //given
+        LoginResponse login = signupAndLogin();
+        //when
+        LoginResponse refreshed= authService.refresh(new RefreshTokenRequest(login.refreshToken()));
+        //then
+        assertThat(refreshed.accessToken()).isNotBlank();
+        assertThat(refreshed.refreshToken()).isNotEqualTo(login.refreshToken());
+
+    }
+
+    @Test
+    @DisplayName("한 번 사용한 리프레시 토큰은 다시 쓸 수 없다(Rotation)")
+    void refresh_재사용거부(){
+        //given
+        LoginResponse login = signupAndLogin();
+        authService.refresh(new RefreshTokenRequest(login.refreshToken()));
+        //when&then
+        assertThatThrownBy(()->authService.refresh(new RefreshTokenRequest(login.refreshToken())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REFRESH_TOKEN);
+    }
+
+    @Test
+    @DisplayName("만료된 리프레시 토큰은 거부하고 DB에서 지운다")
+    void refresh_만료(){
+        //given 이미 만료된 토큰을 직접 저장
+        authService.signup(new SignupRequest("test@example.com","password123","순자"));
+        User user= userRepository.findByEmail("test@example.com").orElseThrow();
+        String raw = TokenHashUtils.generateToken();
+        refreshTokenRepository.save(new RefreshToken(user,TokenHashUtils.hash(raw), LocalDateTime.now().minusSeconds(1)));
+        //when&then
+        assertThatThrownBy(()->authService.refresh(new RefreshTokenRequest(raw)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REFRESH_TOKEN);
+        assertThat(refreshTokenRepository.findByTokenHash(TokenHashUtils.hash(raw))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("로그아웃한 리프레시 토큰으로는 재발급받을 수 없다")
+    void logout_후재발급불가(){
+        //given
+        LoginResponse login = signupAndLogin();
+        //when
+        authService.logout(new RefreshTokenRequest(login.refreshToken()));
+        //then
+        assertThatThrownBy(()->authService.refresh(new RefreshTokenRequest(login.refreshToken())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REFRESH_TOKEN);
+    }
+
+    @Test
+    @DisplayName("존재하지 않은 리프레시 토큰으로 로그아웃해도 에러가 나지 않는다")
+    void logout_없는토큰(){
+        assertThatCode(()->authService.logout(new RefreshTokenRequest("non-existent-token"))).doesNotThrowAnyException();
+
+    }
+    private LoginResponse signupAndLogin(){
+        authService.signup(new SignupRequest("test@example.com","password123","순자"));
+        return authService.login(new LoginRequest("test@example.com","password123"));
     }
 
 }

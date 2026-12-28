@@ -1,19 +1,21 @@
 package com.soonja.thought_diary.auth.service;
 
-import com.soonja.thought_diary.auth.dto.LoginRequest;
-import com.soonja.thought_diary.auth.dto.LoginResponse;
-import com.soonja.thought_diary.auth.dto.SignupRequest;
-import com.soonja.thought_diary.auth.dto.SignupResponse;
+import com.soonja.thought_diary.auth.dto.*;
+import com.soonja.thought_diary.auth.entity.RefreshToken;
+import com.soonja.thought_diary.auth.repository.RefreshTokenRepository;
 import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
 import com.soonja.thought_diary.global.security.JwtProperties;
 import com.soonja.thought_diary.global.security.JwtTokenProvider;
+import com.soonja.thought_diary.global.security.TokenHashUtils;
 import com.soonja.thought_diary.user.entity.User;
 import com.soonja.thought_diary.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +25,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final JwtProperties jwtProperties;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Transactional
     public SignupResponse signup(SignupRequest request){
@@ -38,7 +41,7 @@ public class AuthService {
                 .build();
         return SignupResponse.from(userRepository.save(user));
     }
-
+    @Transactional //이제 DB에 저장하니까 쓰기 트랜잭션
     public LoginResponse login(LoginRequest request){
         //이메일이 없어도, 비밀번호가 틀려도 같은 에러
         User user=userRepository.findByEmail(request.email())
@@ -46,8 +49,39 @@ public class AuthService {
         if(!passwordEncoder.matches(request.password(),user.getPassword())){
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        String accessToken=jwtTokenProvider.createAccessToken(user.getId());
-        return LoginResponse.bearer(accessToken,jwtProperties.expirationSeconds());
+        return issueTokens(user);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public LoginResponse refresh(RefreshTokenRequest request){
+        RefreshToken saved= refreshTokenRepository.findByTokenHash(TokenHashUtils.hash(request.refreshToken()))
+                .orElseThrow(()-> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
+        if(saved.isExpired(LocalDateTime.now())){
+            refreshTokenRepository.delete(saved);
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+
+        }
+        //Rotation: 사용한 토큰은 지우고 새로 발급
+        User user=saved.getUser();
+        refreshTokenRepository.delete(saved);
+        return issueTokens(user);
+    }
+    @Transactional
+    public void logout(RefreshTokenRequest request){
+        refreshTokenRepository.findByTokenHash(TokenHashUtils.hash(request.refreshToken()))
+                .ifPresent(refreshTokenRepository::delete);
+    }
+    private LoginResponse issueTokens(User user){
+        String accessToken= jwtTokenProvider.createAccessToken(user.getId());
+
+        String refreshToken= TokenHashUtils.generateToken();
+        refreshTokenRepository.save(new RefreshToken(
+                user,
+                TokenHashUtils.hash(refreshToken),
+                LocalDateTime.now().plusSeconds(jwtProperties.refreshExpirationSeconds())
+        ));
+        return LoginResponse.bearer(accessToken,jwtProperties.expirationSeconds(),
+                refreshToken,jwtProperties.refreshExpirationSeconds());
     }
 
 
