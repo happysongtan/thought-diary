@@ -5,12 +5,15 @@ import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
 import com.soonja.thought_diary.record.dto.*;
 import com.soonja.thought_diary.record.entity.ThoughtRecord;
+import com.soonja.thought_diary.record.repository.RecordSpecs;
 import com.soonja.thought_diary.record.repository.ThoughtRecordRepository;
 import com.soonja.thought_diary.user.entity.User;
 import com.soonja.thought_diary.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,13 +47,22 @@ public class RecordService {
     }
 
     private static final int MAX_PAGE_SIZE=50;
-    public PageResponse<RecordSummaryResponse> getList(Long userId, int page, int size){
+    public PageResponse<RecordSummaryResponse> getList(Long userId,RecordSearchCondition condition, int page, int size){
         if(page<0||size<1||size>MAX_PAGE_SIZE){
             throw new BusinessException(ErrorCode.INVALID_INPUT,
             "page는 0 이상, size는 1~%d 사이여야 합니다".formatted(MAX_PAGE_SIZE));
         }
-        Page<RecordSummaryResponse> result=recordRepository
-                .findByUserIdOrderByRecordedAtDesc(userId, PageRequest.of(page,size))
+        if(condition.isInvalidPeriod()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT,"시작 날짜는 종료 날짜보다 늦을 수 없습니다.");
+        }
+        //보낸 조건만 하나씩 붙이기
+        Specification<ThoughtRecord> spec= RecordSpecs.ownedBy(userId);
+        if(condition.from()!=null)spec = spec.and(RecordSpecs.recordedFrom(condition.from()));
+        if(condition.to()!=null)spec = spec.and(RecordSpecs.recordedTo(condition.to()));
+        if(condition.analyzed()!=null)spec=spec.and(RecordSpecs.analyzed(condition.analyzed()));
+
+        PageRequest pageable=PageRequest.of(page,size, Sort.by(Sort.Direction.DESC,"recordedAt"));
+        Page<RecordSummaryResponse> result=recordRepository.findAll(spec,pageable)
                 .map(RecordSummaryResponse::from);
         return PageResponse.from(result);
     }

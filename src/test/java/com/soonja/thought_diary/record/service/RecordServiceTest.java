@@ -209,7 +209,7 @@ class RecordServiceTest {
         recordService.create(userId,recordedAt(now.minusDays(2),"2일전"));
 
         //when
-        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,0,20);
+        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,noCondition(),0,20);
 
         //then
         assertThat(result.content())
@@ -218,6 +218,8 @@ class RecordServiceTest {
 
 
     }
+
+
 
     @Test
     @DisplayName("다른 회원의 일기는 내 목록에 나오지 않는다")
@@ -230,7 +232,7 @@ class RecordServiceTest {
         recordService.create(userId,recordedAt(LocalDateTime.now(),"내일기"));
 
         //when
-        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,0,20);
+        PageResponse<RecordSummaryResponse> result=recordService.getList(userId,noCondition(),0,20);
 
         //then
         assertThat(result.totalElements()).isEqualTo(1);
@@ -248,8 +250,8 @@ class RecordServiceTest {
         }
 
         //when
-        PageResponse<RecordSummaryResponse> first=recordService.getList(userId,0,2);
-        PageResponse<RecordSummaryResponse> second=recordService.getList(userId,1,2);
+        PageResponse<RecordSummaryResponse> first=recordService.getList(userId,noCondition(),0,2);
+        PageResponse<RecordSummaryResponse> second=recordService.getList(userId,noCondition(),1,2);
         //then
         assertThat(first.content()).hasSize(2);
         assertThat(first.hasNext()).isTrue();
@@ -263,12 +265,12 @@ class RecordServiceTest {
     @Test
     @DisplayName("size가 50을 넘거나 page가 음수면 INVALID_INPUT 예외가 난다")
     void getList_잘못된페이지(){
-        assertThatThrownBy(() -> recordService.getList(userId,-1,50))
+        assertThatThrownBy(() -> recordService.getList(userId,noCondition(),0,51))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_INPUT);
 
-        assertThatThrownBy(()->recordService.getList(userId,-1,20))
+        assertThatThrownBy(()->recordService.getList(userId,noCondition(),-1,20))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_INPUT);
@@ -401,9 +403,9 @@ class RecordServiceTest {
 
         //then
         assertThat(recordRepository.findById(saved.id())).isEmpty();
-        assertThat(countRows("record_emotion",saved.id())).isZero();
-        assertThat(countRows("record_activity",saved.id())).isZero();
-        assertThat(countRows("record_distortion",saved.id())).isZero();
+        assertThat(countRows("record_emotions",saved.id())).isZero();
+        assertThat(countRows("record_activities",saved.id())).isZero();
+        assertThat(countRows("record_distortions",saved.id())).isZero();
     }
     @Test
     @DisplayName("다른 회원의 일기를 삭제하면 RECORD_NOT_FOUND에러가 나고 일기는 남아있다.")
@@ -425,12 +427,105 @@ class RecordServiceTest {
         ).getId();
     }
 
+    @Test
+    @DisplayName("기간을 지정하면 그 기간(종료일 하루 전체 포함)의 일기만 나온다")
+    void getList_기간필터(){
+        //given
+        LocalDate base= LocalDate.of(2026,12,10);
+        recordService.create(userId, recordedAt(base.minusDays(1).atTime(23,59),"범위 전"));
+        recordService.create(userId, recordedAt(base.atStartOfDay(),"시작일 0시"));
+        recordService.create(userId,recordedAt(base.plusDays(2).atTime(23,59),"종료일 밤"));
+        recordService.create(userId,recordedAt(base.plusDays(3).atStartOfDay(),"범위 후"));
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(
+                userId,new RecordSearchCondition(base,base.plusDays(2),null),0,20);
+
+        //then
+        assertThat(result.content())
+                .extracting(RecordSummaryResponse::title)
+                .containsExactly("종료일 밤","시작일 0시");
+    }
+
+    @Test
+    @DisplayName("analyzed=false면 분석하지 않은 일기만 나온다")
+    void getList_분석안됨필터(){
+        //given
+        recordService.create(userId, checkInOnly());//분석 안됨
+        recordService.create(userId, withAnalysis());//분석됨
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(
+                userId,new RecordSearchCondition(null,null,false),0,20);
+        //then
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().get(0).analyzed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("analyzed=true 면 분석한 일기만 나온다")
+    void getList_분석됨필터(){
+        //given
+        recordService.create(userId,checkInOnly());
+        recordService.create(userId,withAnalysis());
+
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(
+                userId,new RecordSearchCondition(null,null,true),0,20
+        );
+        //then
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().get(0).analyzed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("기간과 분석 여부를 함께 지정하면 둘 다 만족하는 일기만 나온다")
+    void getList_조건조합(){
+        //given 범위 안 분석 안됨 1개, 범위 안 분석됨 1개, 범위 밖 분석 안 됨 1개
+        LocalDate base= LocalDate.of(2026,12,10);
+        recordService.create(userId,recordedAt(base.atTime(9,0),"범위 안/ 분석 안 됨"));
+        recordService.create(userId,analyzedAt(base.atTime(10,0)));
+        recordService.create(userId,recordedAt(base.minusDays(5).atTime(9,0),"범위 밖/ 분석 안 됨"));
+        //when
+        PageResponse<RecordSummaryResponse> result=recordService.getList(
+                userId,new RecordSearchCondition(base,base,false),0,20
+        );
+        //then
+        assertThat(result.content())
+                .extracting(RecordSummaryResponse::title)
+                .containsExactly("범위 안/ 분석 안 됨");
+    }
+
+    @Test
+    @DisplayName("시작 날짜가 종료 날짜보다 늦으면 INVAL_ID_INPUT 예외가 난다")
+    void getList_잘못된기간(){
+        RecordSearchCondition condition=new RecordSearchCondition(
+                LocalDate.of(2026,12,31),LocalDate.of(2026,12,1),null
+        );
+        assertThatThrownBy(()->recordService.getList(userId,condition,0,20))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    private RecordSearchCondition noCondition() {
+        return new RecordSearchCondition(null, null, null);
+    }
+
     //@ElementCollection 테이블에 해당 일기의 행이 몇 개 남았는지 직접 센다
     private long countRows(String table, Long userId) {
-        Number count=(Number) em.createNativeQuery("SELECT COUNT(*) FROM " + table + " WHERE user_id")
-                .setParameter("Id", userId)
+        Number count=(Number) em.createNativeQuery("SELECT COUNT(*) FROM " + table + " WHERE record_id = :id")
+                .setParameter("id", userId)
                 .getSingleResult();
         return count.longValue();
+    }
+
+    //특정 시각에 분석까지 한 일기
+    private RecordCreateRequest analyzedAt(LocalDateTime recordedAt){
+        return new RecordCreateRequest(
+                recordedAt,2,Set.of(Emotion.ANXIOUS),null,
+                "범위 안/ 분석됨",null,
+                "생각",null,null,null,4
+        );
+
     }
 
 }
