@@ -28,7 +28,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**","/swagger-ui.html","/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/options").permitAll()
-                        //TODO : 4단계 인증 필터에서 authenticated()로 변경
                         .anyRequest().authenticated()
                 )
                 //Bearer 토큰을 JwtDecoder로 검증
