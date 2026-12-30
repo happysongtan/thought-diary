@@ -5,12 +5,14 @@ import com.soonja.thought_diary.record.dto.*;
 import com.soonja.thought_diary.record.service.RecordService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/records")
@@ -33,6 +35,14 @@ public class RecordController {
     public ResponseEntity<ApiResponse<RecordResponse>> get(@AuthenticationPrincipal Jwt jwt,@PathVariable Long id) {
         RecordResponse response = recordService.get(userId(jwt), id);
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<RecordStatsResponse>> getStats(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat (iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.ok(recordService.getStats(userId(jwt),from,to)));
     }
 
 
