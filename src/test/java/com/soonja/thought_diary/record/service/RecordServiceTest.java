@@ -1,7 +1,6 @@
 package com.soonja.thought_diary.record.service;
 
 import com.soonja.thought_diary.TestcontainersConfiguration;
-import com.soonja.thought_diary.global.config.JpaConfig;
 import com.soonja.thought_diary.global.exception.BusinessException;
 import com.soonja.thought_diary.global.exception.ErrorCode;
 import com.soonja.thought_diary.option.Activity;
@@ -27,9 +26,7 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -527,5 +524,31 @@ class RecordServiceTest {
         );
 
     }
+
+    @Test
+    @DisplayName("통계는 지정한 기간의 내 기록만 대상으로 한다")
+    void getStats_대상기록(){
+        //given
+        LocalDate base= LocalDate.of(2026,12,10);
+        recordService.create(userId,recordedAt(base.atTime(9,0),"범위 안"));
+        recordService.create(userId,recordedAt(base.minusDays(1).atTime(9,0),"범위 밖"));
+        recordService.create(otherUserId(),recordedAt(base.atTime(9,0),"남의 일기"));
+        //when
+        RecordStatsResponse stats=recordService.getStats(userId,base,base);
+        //then
+        assertThat(stats.totalCount()).isEqualTo(1);
+    }
+    @Test
+    @DisplayName("기간이 365일이 넘으면 INVALD_INPUT 예외가 난다")
+    void getStats_기간초과(){
+        LocalDate to= LocalDate.of(2026,12,10);
+
+        assertThatThrownBy(()->recordService.getStats(userId,to.minusDays(365),to))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+
 
 }

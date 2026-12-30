@@ -17,6 +17,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -24,7 +28,8 @@ public class RecordService {
 
     private final ThoughtRecordRepository recordRepository;
     private final UserRepository userRepository;
-
+    private static final int DEFAULT_STATS_DAYS=30;
+    private static final int MAX_STATS_DAYS=365;
     @Transactional
     public RecordResponse create(Long userId, RecordCreateRequest request)
     {
@@ -66,6 +71,26 @@ public class RecordService {
                 .map(RecordSummaryResponse::from);
         return PageResponse.from(result);
     }
+    public RecordStatsResponse getStats(Long userId, LocalDate from, LocalDate to){
+        //기본값: 오늘까지 최근 30일
+        LocalDate end=(to!=null)? to: LocalDate.now();
+        LocalDate start=(from != null) ? from : end.minusDays(DEFAULT_STATS_DAYS-1);
+        if(start.isAfter(end)){
+            throw new BusinessException(ErrorCode.INVALID_INPUT,"시작 날짜는 종료 날짜보다 늦을 수 없습니다");
+        }
+        if(ChronoUnit.DAYS.between(start,end) >= MAX_STATS_DAYS){
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    "통계 기간은 최대 %d일까지 조회할 수 있습니다.".formatted(MAX_STATS_DAYS));
+        }
+        //필터에서 만든 조건 제사용
+        Specification<ThoughtRecord> spec= RecordSpecs.ownedBy(userId)
+                .and(RecordSpecs.recordedFrom(start))
+                .and(RecordSpecs.recordedTo(end));
+        List<ThoughtRecord> records=recordRepository.findAll(spec,Sort.by(Sort.Direction.ASC,"recordedAt"));
+        return RecordStatsCalculator.calculate(start,end,records);
+    }
+
+
 
     @Transactional
     public RecordResponse update(Long userId, Long recordId, RecordUpdateRequest request){
