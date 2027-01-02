@@ -3,6 +3,8 @@ spring:
     name: thought-diary
   jpa:
     open-in-view: false
+    hibernate:
+      ddl-auto: validate
     properties:
       hibernate:
         default_batch_fetch_size: 100
